@@ -95,6 +95,10 @@ func (d *DataSourceRole) Read(
 	req datasource.ReadRequest,
 	resp *datasource.ReadResponse,
 ) {
+	if deferUnconfiguredDataSourceRead(ctx, d.client, req, resp) {
+		return
+	}
+
 	var data DataSourceRoleModel
 	resp.Diagnostics.Append(req.Config.Get(ctx, &data)...)
 	if resp.Diagnostics.HasError() {

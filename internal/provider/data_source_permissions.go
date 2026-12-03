@@ -103,6 +103,10 @@ func (d *DataSourcePermissions) Read(
 	req datasource.ReadRequest,
 	resp *datasource.ReadResponse,
 ) {
+	if deferUnconfiguredDataSourceRead(ctx, d.client, req, resp) {
+		return
+	}
+
 	catalog, err := listAllPermissions(ctx, d.client)
 	if err != nil {
 		resp.Diagnostics.AddError("Unable to read the permission catalog", err.Error())
