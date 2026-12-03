@@ -186,6 +186,7 @@ func (p *MonadProvider) Resources(ctx context.Context) []func() resource.Resourc
 		NewResourceAPIKey,
 		NewResourceRole,
 		NewResourceOrganization,
+		NewResourceStorageCostRates,
 	}
 }
 
@@ -199,6 +200,12 @@ func (p *MonadProvider) DataSources(ctx context.Context) []func() datasource.Dat
 		NewDataSourceEnrichment,
 		NewDataSourcePipeline,
 		NewDataSourceSecret,
+		NewDataSourceInputType,
+		NewDataSourceOutputType,
+		NewDataSourceEnrichmentType,
+		NewDataSourceTransformType,
+		NewDataSourceAlertRuleType,
+		NewDataSourceCommunityTransform,
 	}
 }
 
