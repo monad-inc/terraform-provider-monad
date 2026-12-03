@@ -220,6 +220,12 @@ func (r *ResourceStorageCostRates) Create(ctx context.Context, req resource.Crea
 }
 
 func (r *ResourceStorageCostRates) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
+	// No client: the provider configuration is still unknown (see
+	// MonadProvider.Configure). Keep the prior state until it is known.
+	if r.client == nil {
+		return
+	}
+
 	var data ResourceStorageCostRatesModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &data)...)
 	if resp.Diagnostics.HasError() {

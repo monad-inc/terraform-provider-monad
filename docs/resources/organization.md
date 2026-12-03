@@ -27,6 +27,8 @@ resource "monad_organization" "acme" {
 
 Point an aliased provider at the sub-organization's `id`, and give resources inside it `provider = monad.<alias>`. The provider defers connecting until the `id` is known, so the sub-organization and its contents can be created in one apply. The same API key works as long as its role permits managing those resources in sub-organizations.
 
+Data sources on that alias need `depends_on` the sub-organization (for example `depends_on = [monad_organization.acme]`) for that first apply. Terraform reads a data source during plan even when its provider's configuration is not known yet, and without a known `id` the provider cannot connect, so the read fails and asks for `depends_on`. With it, Terraform reads the data source during apply, once the sub-organization exists.
+
 ```terraform
 # The default provider manages the sub-organization in the parent org.
 provider "monad" {

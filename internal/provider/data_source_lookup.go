@@ -136,6 +136,10 @@ func (d *dataSourceLookup) ValidateConfig(ctx context.Context, req datasource.Va
 }
 
 func (d *dataSourceLookup) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {
+	if deferUnconfiguredDataSourceRead(ctx, d.client, req, resp) {
+		return
+	}
+
 	var data dataSourceLookupModel
 	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("id"), &data.ID)...)
 	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("name"), &data.Name)...)

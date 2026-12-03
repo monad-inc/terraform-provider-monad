@@ -124,6 +124,10 @@ func (d *dataSourceType) Schema(ctx context.Context, req datasource.SchemaReques
 }
 
 func (d *dataSourceType) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {
+	if deferUnconfiguredDataSourceRead(ctx, d.client, req, resp) {
+		return
+	}
+
 	k := d.kind
 	var id types.String
 	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(k.idAttr), &id)...)

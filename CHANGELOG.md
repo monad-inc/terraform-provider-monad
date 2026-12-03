@@ -14,7 +14,9 @@ breaking changes are released as minor version bumps.
   `deletion_protection` defaults to `true` and refuses, at plan time, any plan
   that would destroy or replace the sub-organization. Pair it with an aliased
   provider whose `organization_id` is the sub-organization's `id` to manage
-  resources inside it.
+  resources inside it. Data sources on that alias need `depends_on` the
+  sub-organization for the apply that creates it, since Terraform reads them
+  during plan, before the `id` is known.
 - **`monad_storage_cost_rates` resource (PRO-717).** Sets the organization's
   $/GB storage cost rates: per storage type (`costs`) and per output
   (`output_costs`). A singleton that manages only the types and outputs it
