@@ -26,6 +26,14 @@ func TestComputedMetaOnEveryResource(t *testing.T) {
 		r.Schema(ctx, resource.SchemaRequest{}, &s)
 
 		t.Run(meta.TypeName, func(t *testing.T) {
+			// A singleton over an organization setting, not an API object: the
+			// storage cost config has no created_at, updated_at or managed_by.
+			if meta.TypeName == "monad_storage_cost_rates" {
+				for _, k := range []string{"created_at", "updated_at", "managed_by"} {
+					assert.NotContains(t, s.Schema.Attributes, k)
+				}
+				return
+			}
 			created, ok := s.Schema.Attributes["created_at"].(schema.StringAttribute)
 			require.True(t, ok, "created_at missing")
 			assert.True(t, created.Computed)
@@ -37,9 +45,10 @@ func TestComputedMetaOnEveryResource(t *testing.T) {
 			assert.True(t, updated.Computed)
 			assert.Empty(t, updated.PlanModifiers, "updated_at must be unknown on change, never kept")
 
-			// The API's secret, connection, API key and role models have no managed_by.
+			// The API's secret, connection, API key, role and organization models have no managed_by.
 			noManagedBy := meta.TypeName == "monad_secret" || meta.TypeName == "monad_sso_connection" ||
-				meta.TypeName == "monad_api_key" || meta.TypeName == "monad_role"
+				meta.TypeName == "monad_api_key" || meta.TypeName == "monad_role" ||
+				meta.TypeName == "monad_organization"
 			_, hasManagedBy := s.Schema.Attributes["managed_by"]
 			assert.Equal(t, !noManagedBy, hasManagedBy, "managed_by only where the API model has it")
 		})
