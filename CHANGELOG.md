@@ -6,12 +6,61 @@ breaking changes are released as minor version bumps.
 
 ## Unreleased
 
+### Fixed
+
+- **Re-sending an inline secret on a connector no longer fails with `409
+  Conflict`.** The API creates every inline secret (`{ name, value,
+  description }`) as a new secret and refuses an existing name, so updating a
+  `monad_input`, `monad_output` or `monad_enrichment` that kept an inline
+  secret's name failed with "secrets with this name already exists". That
+  covered the one-time update after `terraform import` and any value change
+  that kept the name. On update, the provider now updates the secret the slot
+  already references, in place, when its name matches, and sends a reference
+  to it. The secret is only written when the configured secrets change: an
+  apply that changes only other attributes sends the existing reference and
+  leaves the secret untouched, so it never undoes a rotation made outside
+  Terraform. The secret is updated only after the connector update succeeds,
+  so an update the API rejects leaves the secret unchanged; if the secret
+  update itself fails, the apply reports it and the next apply retries it. A
+  new name still creates a new secret. A name that belongs to a secret
+  the component does not reference is still refused by the API. The provider
+  also refuses to update a secret this component did not create inline: it
+  records in private state which slots it last sent inline, so switching a
+  slot from an `{ id }` reference to an inline secret with the referenced
+  secret's name fails with an error instead of overwriting a secret managed
+  elsewhere. After an import, or on state last written by an older provider
+  version, there is no record yet, so a same-name secret that other components
+  also use is refused until it is referenced by `{ id }`; the first successful
+  apply writes the record. When an updated secret is also used by other
+  components, the apply warns and names them. (ENG-11264)
+
+## 0.6.0
+
 ### Added
 
+- **`monad_organization` resource.** Manages a sub-organization of the
+  provider's organization: `name`, `friendly_name` and `description`, with
+  `slug`, `parent_organization_id` and `billing_account_id` computed.
+  `deletion_protection` defaults to `true` and refuses, at plan time, any plan
+  that would destroy or replace the sub-organization. Pair it with an aliased
+  provider whose `organization_id` is the sub-organization's `id` to manage
+  resources inside it. Data sources on that alias need `depends_on` the
+  sub-organization for the apply that creates it, since Terraform reads them
+  during plan, before the `id` is known.
+- **`monad_storage_cost_rates` resource (PRO-717).** Sets the organization's
+  $/GB storage cost rates: per storage type (`costs`) and per output
+  (`output_costs`). A singleton that manages only the types and outputs it
+  declares. The API cannot delete a storage type's rate, so removing one (or
+  destroying the resource) sets it to `0`: the same cost as never set, though
+  the Storage Costs view then shows the type as priced at `0` rather than
+  unpriced (`----`). Per-output rates are deleted. Prices are checked against the API's 0–1000 range at plan
+  time.
 - **Read-only `created_at`, `updated_at` and `managed_by` on every resource
   (ENG-11406)** — the API's bookkeeping fields, populated on create, read and
-  import (`monad_secret`, `monad_sso_connection` and `monad_api_key` have no
-  `managed_by`).
+  import (`monad_secret`, `monad_sso_connection`, `monad_api_key`,
+  `monad_role` and `monad_organization` have no `managed_by`;
+  `monad_storage_cost_rates` has none of the three, since the API's cost
+  settings carry no timestamps).
   `updated_at` shows as `(known after apply)` whenever a resource has other
   changes, including a change to a write-only secret alone (rotating a
   `monad_secret` value or a connector's `config.secrets`, or the first apply
@@ -53,34 +102,37 @@ breaking changes are released as minor version bumps.
   known only at apply, such as one derived from `time_rotating`, plans the
   token as known after apply. A create that times out and is adopted is
   regenerated immediately so state holds a usable token.
+- **`monad_role` resource and `monad_role` / `monad_permissions` data sources
+  (PRO-714).** `monad_role` manages a custom role, with permissions written as
+  slugs (`pipeline:read`) and resolved to the catalog's IDs; an unknown slug
+  fails at plan time with the valid list. At least one permission is required,
+  because the API cannot remove a role's last one. The built-in roles are
+  protected by the API, so `terraform import` refuses them; the `monad_role`
+  data source looks any role up by name instead, so `monad_api_key.role_id` no
+  longer needs a hard-coded UUID. `monad_permissions` lists the catalog.
+  These are the provider's first data sources.
+- **Lookup data sources for existing objects (PRO-719):** `monad_input`,
+  `monad_output`, `monad_transform`, `monad_enrichment`, `monad_pipeline` and
+  `monad_secret`, by `id` or exact `name`, so a configuration can reference an
+  object managed elsewhere without pasting its UUID. Components also expose
+  `pipeline_ids` (the pipelines that use them); pipelines expose `enabled`.
+  The secret data source returns metadata only, never the value.
+- **Type-catalog data sources (PRO-718):** `monad_input_type`,
+  `monad_output_type`, `monad_enrichment_type`, `monad_transform_type` and
+  `monad_alert_rule_type` describe a type's configuration schema from the API
+  (every field's path, type, `item_type`, `sub_type`, required flag, default
+  and allowed values;
+  nested and `one_of` fields flattened to dotted paths, plus the raw
+  `schema_json`). `monad_community_transform` reads a community transform
+  whose `config` can be passed straight to `monad_transform`.
 
 ### Fixed
 
-- **Re-sending an inline secret on a connector no longer fails with `409
-  Conflict`.** The API creates every inline secret (`{ name, value,
-  description }`) as a new secret and refuses an existing name, so updating a
-  `monad_input`, `monad_output` or `monad_enrichment` that kept an inline
-  secret's name failed with "secrets with this name already exists". That
-  covered the one-time update after `terraform import` and any value change
-  that kept the name. On update, the provider now updates the secret the slot
-  already references, in place, when its name matches, and sends a reference
-  to it. The secret is only written when the configured secrets change: an
-  apply that changes only other attributes sends the existing reference and
-  leaves the secret untouched, so it never undoes a rotation made outside
-  Terraform. The secret is updated only after the connector update succeeds,
-  so an update the API rejects leaves the secret unchanged; if the secret
-  update itself fails, the apply reports it and the next apply retries it. A
-  new name still creates a new secret. A name that belongs to a secret
-  the component does not reference is still refused by the API. The provider
-  also refuses to update a secret this component did not create inline: it
-  records in private state which slots it last sent inline, so switching a
-  slot from an `{ id }` reference to an inline secret with the referenced
-  secret's name fails with an error instead of overwriting a secret managed
-  elsewhere. After an import, or on state last written by an older provider
-  version, there is no record yet, so a same-name secret that other components
-  also use is refused until it is referenced by `{ id }`; the first successful
-  apply writes the record. When an updated secret is also used by other
-  components, the apply warns and names them. (ENG-11264)
+- **A provider whose configuration is unknown at plan time no longer fails.**
+  An aliased provider with `organization_id = monad_organization.x.id` (or any
+  other value known only after apply) failed with "Unable to find organization
+  ID". The provider now defers connecting until the values are known, so a
+  sub-organization and the resources inside it can be created in one apply.
 - **Applying a pipeline no longer silently re-enables nodes and edges
   disabled in the UI, and applying an alert rule no longer resets
   `invert_selection` (ENG-11404).** The update requests replace the whole node
