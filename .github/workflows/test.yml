@@ -57,9 +57,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # `go generate` runs in the tools module, so take Go from tools/go.mod:
+      # tfplugindocs can require a newer Go than the provider (0.25 needs
+      # 1.25.8), and the newer Go still builds the provider's module.
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          go-version-file: 'go.mod'
+          go-version-file: 'tools/go.mod'
           cache: true
           cache-dependency-path: |
             go.sum
