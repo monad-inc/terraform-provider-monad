@@ -1,0 +1,30 @@
+# Keeps the SHA-pinned actions (and their `# vX.Y.Z` comments) and the Go
+# modules current. Reviewers come from CODEOWNERS.
+version: 2
+updates:
+  # Covers .github/workflows/*.yml. Action bumps are usually bundled runtime
+  # updates, so review them together in one PR.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # Minor/patch bumps are grouped; majors (terraform-plugin-framework, the
+  # Monad SDK) arrive as their own PRs. The framework must stay >= 1.15
+  # (WriteOnly attributes).
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      go-minor-patch:
+        update-types: [minor, patch]
+
+  # tfplugindocs, used only by `task generate`.
+  - package-ecosystem: gomod
+    directory: /tools
+    schedule:
+      interval: weekly
